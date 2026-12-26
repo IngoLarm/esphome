@@ -294,6 +294,12 @@ bool Nextion::upload_tft(uint32_t baud_rate, bool exit_reparse) {
   this->send_command_(command);
 
   if (baud_rate != this->original_baud_rate_) {
+    // Make sure the whmi-wris command (including its 0xFF 0xFF 0xFF terminator) has
+    // actually finished shifting out over the wire at the OLD baud rate before we
+    // reconfigure the UART. Without this, switching the baud rate while bytes are
+    // still in the hardware TX FIFO corrupts the tail of the command on the wire,
+    // so the display never parses it and never sends back the 0x05 ack.
+    this->flush();
     ESP_LOGD(TAG, "Baud: %" PRIu32 "->%" PRIu32, this->original_baud_rate_, baud_rate);
     this->parent_->set_baud_rate(baud_rate);
     this->parent_->load_settings();
